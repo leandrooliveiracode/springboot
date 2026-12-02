@@ -93,4 +93,8 @@ public class VagaRepository {
     public boolean remover(String id) {
         return vagas.removeIf(v -> v.id().equals(id));
     }
+@EntityGraph(attributePaths = {"empresa", "tecnologias"})
+    List<Vaga> findByEmpresaSlugOrderById(String slug);
+
+    long countByEmpresaSlug(String slug);
 }
