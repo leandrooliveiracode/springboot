@@ -27,4 +27,12 @@ public class TratadorDeErros {
 
         return problema;
     }
+
+    @ExceptionHandler(RecursoJaExiste.class)
+    public ProblemDetail recursoDuplicado(RecursoJaExiste e) {
+        ProblemDetail problema = ProblemDetail
+                .forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problema.setTitle("Recurso já existe");
+        return problema;
+    }
 }
