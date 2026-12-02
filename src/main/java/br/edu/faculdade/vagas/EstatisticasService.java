@@ -83,4 +83,14 @@ public class EmpresaService {
 @GetMapping
     public List<EmpresaResposta> listar(@RequestParam(required = false) String nome) {
         return servico.listar(nome);
+        GET http://localhost:8080/empresas/coral-labs/vagas
+
+### frente 2 · busca por nome — 200 com a Aurora
+GET http://localhost:8080/empresas?nome=aur
+
+### frente 2 · nome que não existe — 200 com []
+GET http://localhost:8080/empresas?nome=xyz
+
+### frente 2 · empresa com vagas — 409, agora com um count no log
+DELETE http://localhost:8080/empresas/aurora-tech
     }
