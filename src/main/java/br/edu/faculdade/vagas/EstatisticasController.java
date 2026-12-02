@@ -5,6 +5,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
+/**
+ * Frente 4 · endpoint HTTP de estatísticas do catálogo.
+ */
 @RestController
 public class EstatisticasController {
 

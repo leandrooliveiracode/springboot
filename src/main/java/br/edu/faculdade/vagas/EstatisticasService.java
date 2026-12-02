@@ -1,96 +1,53 @@
-package br.edu.faculdade.vagas.service;
+package br.edu.faculdade.vagas;
 
-import br.edu.faculdade.vagas.dto.EmpresaEntrada;
-import br.edu.faculdade.vagas.dto.EmpresaResposta;
-import br.edu.faculdade.vagas.dto.VagaResposta;
-import br.edu.faculdade.vagas.exception.RecursoEmUso;
-import br.edu.faculdade.vagas.exception.RecursoJaExiste;
-import br.edu.faculdade.vagas.model.Empresa;
-import br.edu.faculdade.vagas.repository.EmpresaRepository;
-import br.edu.faculdade.vagas.repository.VagaRepository;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
-/** Frente 2 · a empresa se busca pelo slug, que é o que vai na URL. */
+/**
+ * Frente 4 · cálculos e números do catálogo de vagas.
+ */
 @Service
-public class EmpresaService {
+public class EstatisticasService {
 
-    private final EmpresaRepository repositorio;
-    private final VagaRepository vagas;
+    private final VagaRepository repositorio;
 
-    public EmpresaService(EmpresaRepository repositorio, VagaRepository vagas) {
+    public EstatisticasService(VagaRepository repositorio) {
         this.repositorio = repositorio;
-        this.vagas = vagas;
     }
 
-    // Aula 08 · sem nome, todas; com nome, o filtro é do banco (like).
-    public List<EmpresaResposta> listar(String nome) {
-        List<Empresa> empresas = nome == null
-                ? repositorio.findAll()
-                : repositorio.findByNomeContainingIgnoreCaseOrderByNome(nome);
-        return empresas.stream()
-                .map(EmpresaResposta::de)
-                .toList();
+    public Map<String, Object> resumo() {
+        List<Vaga> todas = repositorio.todas();
+
+        long totalDeVagas = todas.size();
+        long aceitamIniciante = todas.stream()
+                .filter(Vaga::aceitaIniciante)
+                .count();
+
+        Map<String, Long> porArea = todas.stream()
+                .collect(Collectors.groupingBy(
+                        Vaga::area,
+                        TreeMap::new,
+                        Collectors.counting()
+                ));
+
+        Map<String, Long> porSenioridade = todas.stream()
+                .collect(Collectors.groupingBy(
+                        Vaga::senioridade,
+                        TreeMap::new,
+                        Collectors.counting()
+                ));
+
+        Map<String, Object> resultado = new LinkedHashMap<>();
+        resultado.put("totalDeVagas", totalDeVagas);
+        resultado.put("aceitamIniciante", aceitamIniciante);
+        resultado.put("porArea", porArea);
+        resultado.put("porSenioridade", porSenioridade);
+
+        return resultado;
     }
-
-    public Optional<EmpresaResposta> buscarPorSlug(String slug) {
-        return repositorio.findBySlug(slug).map(EmpresaResposta::de);
-    }
-
-    // Aula 08 · as vagas pelo lado da vaga, num select só (era 1 + 1 por vaga
-    // pelo e.vagas()). Primeiro confirma a empresa: empresa sem vaga é [],
-    // empresa que não existe é 404.
-    public Optional<List<VagaResposta>> vagasDa(String slug) {
-        if (repositorio.findBySlug(slug).isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(vagas.findByEmpresaSlugOrderById(slug).stream()
-                .map(VagaResposta::de)
-                .toList());
-    }
-
-    public EmpresaResposta criar(EmpresaEntrada entrada) {
-        // A checagem devolve um 409 com mensagem. O unique da coluna é a rede
-        // embaixo dela: vale também para o console, a carga e dois POST juntos.
-        if (repositorio.findBySlug(entrada.slug()).isPresent()) {
-            throw new RecursoJaExiste("Empresa", entrada.slug());
-        }
-        Empresa nova = new Empresa(
-                entrada.nome(), entrada.slug(), entrada.site(), entrada.descricao());
-        return EmpresaResposta.de(repositorio.save(nova));
-    }
-
-    // Aula 07 · empresa com vagas não se apaga. O banco já recusaria (a chave
-    // estrangeira da vaga), mas com um 409 genérico; aqui a regra é dita antes,
-    // com o motivo. E não há cascade: apagar uma empresa NÃO pode levar as vagas
-    // e as candidaturas junto sem ninguém decidir isso.
-    // Aula 08 · conta no banco, em vez de carregar a lista só para ver o tamanho.
-    public boolean apagar(String slug) {
-        return repositorio.findBySlug(slug)
-                .map(e -> {
-                    long total = vagas.countByEmpresaSlug(slug);
-                    if (total > 0) {
-                        throw new RecursoEmUso("A empresa " + slug + " tem " + total
-                                + " vaga(s). Apague ou mova as vagas antes.");
-                    }
-                    repositorio.delete(e);
-                    return true;
-                })
-                .orElse(false);
-    }
-@GetMapping
-    public List<EmpresaResposta> listar(@RequestParam(required = false) String nome) {
-        return servico.listar(nome);
-        GET http://localhost:8080/empresas/coral-labs/vagas
-
-### frente 2 · busca por nome — 200 com a Aurora
-GET http://localhost:8080/empresas?nome=aur
-
-### frente 2 · nome que não existe — 200 com []
-GET http://localhost:8080/empresas?nome=xyz
-
-### frente 2 · empresa com vagas — 409, agora com um count no log
-DELETE http://localhost:8080/empresas/aurora-tech
-    }
+}
