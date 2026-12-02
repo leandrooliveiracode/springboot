@@ -80,4 +80,7 @@ public class EmpresaService {
                 })
                 .orElse(false);
     }
-}
+@GetMapping
+    public List<EmpresaResposta> listar(@RequestParam(required = false) String nome) {
+        return servico.listar(nome);
+    }
