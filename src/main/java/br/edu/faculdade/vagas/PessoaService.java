@@ -1,56 +1,62 @@
 package br.edu.faculdade.vagas;
 
-import org.springframework.stereotype.Service;
-
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-// A aula 03 acrescenta dois imports aqui:
-// import java.util.Optional;
-// import java.util.UUID;
-
-/**
- * Idêntico ao EmpresaService, trocando Empresa por Pessoa e slug por id. A
- * esta altura o formato já se escreve de cabeça — é o ponto do desafio da
- * aula 02 ter quatro partes com a mesma forma.
- */
 @Service
 public class PessoaService {
 
     private final PessoaRepository repositorio;
+    private final CandidaturaRepository candidaturas;
 
-    public PessoaService(PessoaRepository repositorio) {
+    public PessoaService(PessoaRepository repositorio, CandidaturaRepository candidaturas) {
         this.repositorio = repositorio;
+        this.candidaturas = candidaturas;
     }
 
-    public List<Pessoa> listar() {
-        return repositorio.todas();
-    }
-
-    public List<Pessoa> buscarPorId(String id) {
-        return repositorio.todas().stream()
-                .filter(p -> p.id().equals(id))
+    public List<PessoaResposta> listar() {
+        return repositorio.findAll().stream()
+                .map(PessoaResposta::de)
                 .toList();
     }
 
-     public Pessoa criar(Pessoa nova) {
-         Pessoa comId = new Pessoa(
-             UUID.randomUUID().toString(),
-             nova.nome(), nova.email(), nova.area(), nova.senioridade());
-         return repositorio.salvar(comId);
-     }
+    public Optional<PessoaResposta> buscarPorId(Long id) {
+        return repositorio.findById(id)
+                .map(PessoaResposta::de);
+    }
 
-     // O id vem da URL, não do corpo. Repetir esta chamada não muda mais
-     // nada: o estado final já é o pedido.
-     public Optional<Pessoa> trocar(String id, Pessoa nova) {
-         Pessoa comId = new Pessoa(
-             id,
-             nova.nome(), nova.email(), nova.area(), nova.senioridade());
-         return repositorio.trocar(id, comId);
-     }
+    public PessoaResposta criar(PessoaEntrada entrada) {
+        Pessoa nova = new Pessoa(
+                entrada.nome(),
+                entrada.email(),
+                entrada.area(),
+                entrada.senioridade()
+        );
+        return PessoaResposta.de(repositorio.save(nova));
+    }
 
-     public boolean apagar(String id) {
-         return repositorio.remover(id);
-     }
+    public Optional<PessoaResposta> trocar(Long id, PessoaEntrada nova) {
+        return repositorio.findById(id)
+                .map(existente -> {
+                    existente.trocarDados(
+                            nova.nome(),
+                            nova.email(),
+                            nova.area(),
+                            nova.senioridade()
+                    );
+                    return PessoaResposta.de(repositorio.save(existente));
+                });
+    }
+
+    @Transactional
+    public boolean apagar(Long id) {
+        if (!repositorio.existsById(id)) {
+            return false;
+        }
+        candidaturas.apagarTodasDaPessoa(id);
+        repositorio.deleteById(id);
+        return true;
+    }
 }
